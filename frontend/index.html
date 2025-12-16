@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SALCEDO GIS — Municipalidad de Puno </title>
+
+  <!-- Fuente Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+  <!-- MarkerCluster -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+
+  <!-- SweetAlert2 -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <!-- Estilos Globales -->
+  <link rel="stylesheet" href="/assets/styles.css" />
+
+  <!-- Ajustes puntuales  -->
+  <style>
+    /* Topbar más limpia + grupos */
+    #topbar{ gap:10px; flex-wrap:wrap; align-items:center; }
+    .tb-left,.tb-right{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .tb-right{ margin-left:auto; }
+    .tb-group{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+
+    /* Selects oscuros con contraste (tu problema del blanco) */
+    #topbar select, #topbar input{
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid rgba(231,238,252,.18);
+      background: rgba(255,255,255,.04);
+      color: rgba(231,238,252,.95);
+      padding: 0 12px;
+      outline: none;
+    }
+    #topbar select:focus, #topbar input:focus{
+      box-shadow: 0 0 0 3px rgba(59,130,246,.25);
+      border-color: rgba(59,130,246,.55);
+    }
+    #topbar select option{
+      background:#0f1a2b;
+      color:#e7eefc;
+    }
+
+    /* Toolbox separado (capas/heat/cluster) */
+    .map-tools{
+      position: fixed;
+      top: 74px; /* debajo del topbar */
+      left: 10px;
+      z-index: 1100;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      padding: 10px;
+      border-radius: 16px;
+      background: rgba(15, 26, 43, .72);
+      border: 1px solid rgba(231,238,252,.12);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 12px 36px rgba(0,0,0,.35);
+      max-width: calc(100vw - 20px);
+    }
+    .map-tools .tool-label{
+      font-size: 12px;
+      opacity: .8;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(231,238,252,.12);
+      background: rgba(255,255,255,.03);
+      white-space: nowrap;
+    }
+    .map-tools select, .map-tools button{
+      height: 38px;
+    }
+
+    /* Leyenda separada (no pegada a la barra) */
+    .legend-box{
+      position: fixed;
+      left: 10px;
+      bottom: 10px;
+      z-index: 1100;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 12px;
+      border-radius: 16px;
+      background: rgba(15, 26, 43, .72);
+      border: 1px solid rgba(231,238,252,.12);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 12px 36px rgba(0,0,0,.35);
+    }
+    .legend-item{
+      display:flex;
+      align-items:center;
+      gap:8px;
+      font-size: 12px;
+      opacity:.95;
+      white-space: nowrap;
+    }
+    .legend-dot{
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display:inline-block;
+    }
+
+    /* Panel compacto (opcional) */
+    .panel{ position:relative; }
+    .panel-pop{
+      position:absolute;
+      top: 44px;
+      left: 0;
+      min-width: 240px;
+      background: rgba(15,26,43,.94);
+      border: 1px solid rgba(231,238,252,.14);
+      border-radius: 16px;
+      padding: 10px;
+      display:none;
+      z-index: 1200;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 12px 36px rgba(0,0,0,.35);
+    }
+    .panel-pop.show{ display:block; }
+    .row{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      padding:8px 6px;
+      border-radius: 12px;
+    }
+    .row:hover{ background: rgba(255,255,255,.03); }
+    .row label{ font-size: 13px; opacity: .95; }
+    .row input[type="checkbox"]{ transform: scale(1.1); }
+
+    @media (max-width: 900px){
+      .map-tools{ top: 128px; }
+      .legend-box{ max-width: calc(100vw - 20px); flex-wrap: wrap; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ===============================
+      🌐 TOPBAR (LIMPIO)
+  ================================== -->
+  <div id="topbar">
+
+    <div class="tb-left">
+      <!-- Buscar -->
+      <div class="tb-group">
+        <input id="searchInput" placeholder="Buscar DNI o nombre..." autocomplete="off">
+        <button id="btnSearch" type="button">Buscar</button>
+      </div>
+
+      <!-- Filtros (SOLO 2021–2025) -->
+      <div class="tb-group" title="Filtros globales (sidebar + estado por año)">
+        <span class="tool-label">Filtros</span>
+
+        <!-- ✅ IDs soportados por contribuyentes.js + main.js -->
+        <select id="selectAnio" title="Año">
+          <option value="2021">2021</option>
+          <option value="2022">2022</option>
+          <option value="2023">2023</option>
+          <option value="2024">2024</option>
+          <option value="2025" selected>2025</option>
+          zoption value="">Año (Todos)</option>
+        </select>
+
+        <select id="selectSemestre" title="Semestre">
+          <option value="">Semestre (Todos)</option>
+          <option value="1">Semestre 1</option>
+          <option value="2">Semestre 2</option>
+        </select>
+      </div>
+
+      <!-- Crear contribuyente (TU contribuyentes.js usa este ID) -->
+      <button id="btnNuevoContribuyente" type="button" title="Crear contribuyente">➕ Contribuyente</button>
+
+      <!-- Centrar -->
+      <button id="btnZoomSalcedo" type="button" title="Centrar vista en Salcedo">Ir a Salcedo</button>
+    </div>
+
+    <div class="tb-right">
+      <a href="/dashboard.html" class="btn-dashboard">Dashboard</a>
+      <a href="/reportes.html" class="btn-dashboard">Reportes</a>
+      <button id="btnToggleSidebar" class="toggle-sidebar" type="button" title="Mostrar/Ocultar panel">☰</button>
+    </div>
+
+  </div>
+
+  <!-- ===============================
+      🧰 MAP TOOLS (CAPAS / CLUSTER / HEAT) SEPARADO
+  ================================== -->
+  <div class="map-tools" aria-label="Herramientas del mapa">
+
+    <span class="tool-label">Mapa</span>
+
+    <!-- ✅ Elegir capa base (no switch) -->
+    <select id="selectBaseLayer" title="Capa base">
+      <option value="OSM">OSM</option>
+      <option value="Satélite">Satélite</option>
+      <option value="Topográfico">Topográfico</option>
+    </select>
+
+    <button id="btnToggleCluster" type="button" aria-pressed="true" title="Activar/Desactivar clustering">
+      Clustering
+    </button>
+
+    <button id="btnToggleHeatmap" type="button" aria-pressed="false" title="Activar/Desactivar heatmap">
+      Heatmap
+    </button>
+
+    <!-- Panel opcional (switches) -->
+    <div class="panel">
+      <button id="btnPanelCapas" type="button" title="Panel rápido">⚙️ Panel</button>
+      <div id="panelCapas" class="panel-pop" aria-hidden="true">
+        <div class="row">
+          <label for="swCluster">Clustering</label>
+          <input id="swCluster" type="checkbox" checked>
+        </div>
+        <div class="row">
+          <label for="swHeat">Heatmap</label>
+          <input id="swHeat" type="checkbox">
+        </div>
+        <div class="row" style="opacity:.7; font-size:12px;">
+          <span>Tip:</span><span>usa select para mapa base</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ===============================
+      🟩 LEYENDA (SEPARADA)
+  ================================== -->
+  <div class="legend-box" aria-label="Leyenda de estados">
+    <div class="legend-item">
+      <span class="legend-dot" style="background:#22c55e"></span> Pagado
+    </div>
+    <div class="legend-item">
+      <span class="legend-dot" style="background:#f59e0b"></span> Pendiente
+    </div>
+    <div class="legend-item">
+      <span class="legend-dot" style="background:#ef4444"></span> Moroso
+    </div>
+  </div>
+
+  <!-- ===============================
+         MAPA
+  ================================== -->
+  <div id="map"></div>
+
+  <!-- LOADER -->
+  <div id="loader" aria-hidden="true">
+    <div class="spinner"></div>
+  </div>
+
+  <!-- ===============================
+       📂 SIDEBAR
+  ================================== -->
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-header">
+      <h2 id="sb-nombre">Selecciona un contribuyente</h2>
+      <button id="sb-close" class="close-btn" type="button">✕</button>
+    </div>
+
+    <div class="sidebar-tabs">
+      <button class="tab active" data-tab="datos" type="button">Datos</button>
+      <button class="tab" data-tab="predios" type="button">Predios</button>
+      <button class="tab" data-tab="periodos" type="button">Periodos</button>
+      <button class="tab" data-tab="cuotas" type="button">Cuotas</button>
+      <button class="tab" data-tab="ubicacion" type="button">Ubicación</button>
+      <button class="tab" data-tab="gis" type="button">GIS</button>
+    </div>
+
+    <div class="sidebar-content">
+
+      <!-- TAB: DATOS -->
+      <div id="tab-datos" class="tab-content active">
+        <label>DNI</label>
+        <input id="sb-dni">
+
+        <label>Apellido paterno</label>
+        <input id="sb-ap-paterno">
+
+        <label>Apellido materno</label>
+        <input id="sb-ap-materno">
+
+        <label>Nombres</label>
+        <input id="sb-nombres">
+
+        <label>Dirección</label>
+        <textarea id="sb-direccion"></textarea>
+
+        <label>Ubigeo</label>
+        <input id="sb-ubigeo">
+
+        <button class="sb-btn" id="sb-guardar-datos" type="button">Guardar cambios</button>
+
+        <!-- Acciones -->
+        <div style="display:flex; gap:10px; margin-top:10px;">
+          <button class="sb-btn add" id="btnNuevoContribuyenteSidebar" type="button">➕ Nuevo</button>
+          <button class="sb-btn" id="sb-eliminar-contribuyente" type="button"
+            style="border-color: rgba(239,68,68,.55); background: rgba(239,68,68,.12);">
+            🗑 Eliminar
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB: PREDIOS -->
+      <div id="tab-predios" class="tab-content">
+        <button class="sb-btn add" id="sb-add-predio" type="button">➕ Agregar Predio</button>
+        <div id="sb-lista-predios" class="list-container"></div>
+      </div>
+
+      <!-- TAB: PERIODOS -->
+      <div id="tab-periodos" class="tab-content">
+        <button class="sb-btn add" id="btnNuevoPeriodo" type="button">➕ Nuevo Periodo</button>
+        <div id="sb-lista-periodos" class="list-container"></div>
+      </div>
+
+      <!-- TAB: CUOTAS -->
+      <div id="tab-cuotas" class="tab-content">
+        <div id="sb-lista-cuotas" class="list-container"></div>
+      </div>
+
+      <!-- TAB: UBICACIÓN -->
+      <div id="tab-ubicacion" class="tab-content">
+        <p><b>Latitud:</b> <span id="sb-lat">—</span></p>
+        <p><b>Longitud:</b> <span id="sb-lon">—</span></p>
+        <button class="sb-btn" id="sb-editar-ubicacion" type="button">Editar ubicación</button>
+      </div>
+
+      <!-- TAB: GIS -->
+      <div id="tab-gis" class="tab-content">
+        <button class="sb-btn" id="sb-radio" type="button">Buscar por Radio</button>
+        <button class="sb-btn" id="sb-kvecinos" type="button">K Vecinos</button>
+        <button class="sb-btn" id="sb-distancia" type="button">Distancia entre puntos</button>
+        <button class="sb-btn" id="sb-heatmap" type="button">Heatmap</button>
+
+        <div id="gis-result" style="margin-top:10px; opacity:.95;"></div>
+      </div>
+
+    </div>
+  </aside>
+
+  <!-- ======================================================
+       ✅ MODALES CRUD
+  ======================================================= -->
+
+  <!-- MODAL PREDIO -->
+  <div id="modalPredio" class="modal" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Predio</h3>
+        <button class="modal-x" data-close="modalPredio" type="button">✕</button>
+      </div>
+
+      <form id="formPredio" class="modal-body">
+        <input type="hidden" name="id_predio">
+        <input type="hidden" name="id_contribuyente">
+
+        <label>Código Predio</label>
+        <input name="cod_predio" placeholder="Ej: PRD-0001">
+
+        <label>Tipo</label>
+        <input name="tipo" placeholder="Urbano / Rústico">
+
+        <label>Uso</label>
+        <input name="uso" placeholder="Vivienda / Comercio">
+
+        <label>Área (m²)</label>
+        <input name="area_m2" type="number" step="0.01">
+
+        <label>Autovalúo (S/)</label>
+        <input name="autovaluo" type="number" step="0.01">
+      </form>
+
+      <div class="modal-foot">
+        <button class="btn btn-outline" data-close="modalPredio" type="button">Cancelar</button>
+        <button class="btn btn-primary" id="btnGuardarPredio" type="button">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PERIODOS DE PREDIO -->
+  <div id="modalPeriodosPredio" class="modal" aria-hidden="true">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h3>Periodos del Predio</h3>
+        <button class="modal-x" data-close="modalPeriodosPredio" type="button">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <table id="tablaPeriodosPredio" class="table">
+          <thead>
+            <tr>
+              <th>Año</th>
+              <th>Alicuota</th>
+              <th>Importe anual</th>
+              <th>Estado</th>
+              <th>Acción</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="modal-foot">
+        <button class="btn btn-outline" data-close="modalPeriodosPredio" type="button">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DEUDA PREDIO -->
+  <div id="modalDeudaPredio" class="modal" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Deuda del Predio</h3>
+        <button class="modal-x" data-close="modalDeudaPredio" type="button">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <p>Total deuda: <b id="deudaPredio">S/ 0.00</b></p>
+      </div>
+
+      <div class="modal-foot">
+        <button class="btn btn-outline" data-close="modalDeudaPredio" type="button">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL HISTORIAL PREDIO -->
+  <div id="modalHistorialPredio" class="modal" aria-hidden="true">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h3>Historial de Pagos del Predio</h3>
+        <button class="modal-x" data-close="modalHistorialPredio" type="button">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <table id="tablaHistorialPredio" class="table">
+          <thead>
+            <tr>
+              <th>Año</th>
+              <th>Semestre</th>
+              <th>Monto</th>
+              <th>Estado</th>
+              <th>Fecha pago</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="modal-foot">
+        <button class="btn btn-outline" data-close="modalHistorialPredio" type="button">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PERIODO -->
+  <div id="modalPeriodo" class="modal" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Periodo</h3>
+        <button class="modal-x" data-close="modalPeriodo" type="button">✕</button>
+      </div>
+
+      <form id="formPeriodo" class="modal-body">
+        <input type="hidden" name="id_periodo">
+
+        <label>ID Predio</label>
+        <input name="id_predio" placeholder="(obligatorio)">
+
+        <label>Año</label>
+        <input name="anio" type="number" min="1990" max="2100">
+
+        <label>Alicuota</label>
+        <input name="alicuota" type="number" step="0.0001">
+
+        <label>Importe anual (S/)</label>
+        <input name="importe_anual" type="number" step="0.01">
+
+        <label>Estado general</label>
+        <select name="estado_general">
+          <option value="PAGADO">PAGADO</option>
+          <option value="PENDIENTE">PENDIENTE</option>
+          <option value="MOROSO">MOROSO</option>
+        </select>
+      </form>
+
+      <div class="modal-foot">
+        <button class="btn btn-outline" data-close="modalPeriodo" type="button">Cancelar</button>
+        <button class="btn btn-primary" id="btnGuardarPeriodo" type="button">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CUOTAS PERIODO -->
+  <div id="modalCuotasPeriodo" class="modal" aria-hidden="true">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h3>Cuotas del Periodo</h3>
+        <button class="modal-x" data-close="modalCuotasPeriodo" type="button">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <table id="tablaCuotasPeriodo" class="table">
+          <thead>
+            <tr>
+              <th>Semestre</th>
+              <th>Monto</th>
+              <th>Estado</th>
+              <th>Fecha pago</th>
+              <th>Acción</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="modal-foot">
+        <button class="btn btn-outline" data-close="modalCuotasPeriodo" type="button">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CUOTA -->
+  <div id="modalCuota" class="modal" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Cuota</h3>
+        <button class="modal-x" data-close="modalCuota" type="button">✕</button>
+      </div>
+
+      <form id="formCuota" class="modal-body">
+        <input type="hidden" name="id_cuota">
+
+        <label>ID Periodo</label>
+        <input name="id_periodo" placeholder="(obligatorio)">
+
+        <label>Semestre</label>
+        <input name="semestre" type="number" min="1" max="2">
+
+        <label>Monto (S/)</label>
+        <input name="monto" type="number" step="0.01">
+
+        <label>Estado</label>
+        <select name="estado">
+          <option value="PAGADO">PAGADO</option>
+          <option value="PENDIENTE">PENDIENTE</option>
+          <option value="MOROSO">MOROSO</option>
+        </select>
+
+        <label>Fecha pago</label>
+        <input name="fecha_pago" type="date">
+      </form>
+
+      <div class="modal-foot">
+        <button class="btn btn-outline" data-close="modalCuota" type="button">Cancelar</button>
+        <button class="btn btn-primary" id="btnGuardarCuota" type="button">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ------------------------------------
+        LIBRERÍAS
+  ------------------------------------- -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+
+  <!-- heatmap.js (h337) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/heatmap.js/2.0.5/heatmap.min.js"></script>
+
+  <!-- ✅ plugin opcional (define window.HeatmapOverlay). Si no carga, tu mapa.js usa fallback H337HeatLayer -->
+  <script src="https://cdn.jsdelivr.net/npm/leaflet-heatmap@1.0.0/leaflet-heatmap.js"></script>
+
+  <!-- ------------------------------------
+         APP PRINCIPAL
+  ------------------------------------- -->
+  <script type="module" src="/assets/main.js"></script>
+
+  <!-- ------------------------------------
+         SCRIPT LIGERO (solo UI DOM)
+  ------------------------------------- -->
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const sidebar = document.getElementById("sidebar");
+      const btnToggleSidebar = document.getElementById("btnToggleSidebar");
+      const btnClose = document.getElementById("sb-close");
+
+      // Toggle sidebar
+      btnToggleSidebar?.addEventListener("click", () => {
+        sidebar?.classList.toggle("show");
+      });
+      btnClose?.addEventListener("click", () => {
+        sidebar?.classList.remove("show");
+      });
+
+      // Alias: botón "Nuevo" dentro del sidebar usa el principal
+      document.getElementById("btnNuevoContribuyenteSidebar")
+        ?.addEventListener("click", () => {
+          document.getElementById("btnNuevoContribuyente")?.click();
+        });
+
+      // Panel rápido (switches) sin loops
+      const btnPanel = document.getElementById("btnPanelCapas");
+      const panel = document.getElementById("panelCapas");
+      const swCluster = document.getElementById("swCluster");
+      const swHeat = document.getElementById("swHeat");
+      const btnCluster = document.getElementById("btnToggleCluster");
+      const btnHeat = document.getElementById("btnToggleHeatmap");
+
+      const syncFromButtons = () => {
+        const pCluster = btnCluster?.getAttribute("aria-pressed") === "true";
+        const pHeat = btnHeat?.getAttribute("aria-pressed") === "true";
+        if (swCluster) swCluster.checked = !!pCluster;
+        if (swHeat) swHeat.checked = !!pHeat;
+      };
+
+      btnPanel?.addEventListener("click", () => {
+        const open = !panel.classList.contains("show");
+        panel.classList.toggle("show");
+        panel.setAttribute("aria-hidden", open ? "false" : "true");
+        syncFromButtons();
+      });
+
+      swCluster?.addEventListener("change", () => {
+        btnCluster?.click();
+        setTimeout(syncFromButtons, 0);
+      });
+
+      swHeat?.addEventListener("change", () => {
+        btnHeat?.click();
+        setTimeout(syncFromButtons, 0);
+      });
+
+      btnCluster?.addEventListener("click", () => setTimeout(syncFromButtons, 0));
+      btnHeat?.addEventListener("click", () => setTimeout(syncFromButtons, 0));
+
+      // Cerrar panel al click afuera
+      document.addEventListener("click", (e) => {
+        const inside = e.target.closest(".panel");
+        if (!inside && panel?.classList.contains("show")) {
+          panel.classList.remove("show");
+          panel.setAttribute("aria-hidden", "true");
+        }
+      });
+
+      // Cerrar modales por data-close + aria-hidden
+      document.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-close]");
+        if (!btn) return;
+        const id = btn.getAttribute("data-close");
+        const modal = document.getElementById(id);
+        if (modal) {
+          modal.classList.remove("open");
+          modal.setAttribute("aria-hidden", "true");
+        }
+      });
+
+      // Cerrar modal clickeando fondo
+      document.querySelectorAll(".modal").forEach(m => {
+        m.addEventListener("click", (e) => {
+          if (e.target === m) {
+            m.classList.remove("open");
+            m.setAttribute("aria-hidden", "true");
+          }
+        });
+      });
+
+      // UX: Enter en buscar
+      document.getElementById("searchInput")?.addEventListener("keyup", (e) => {
+        if (e.key === "Enter") document.getElementById("btnSearch")?.click();
+      });
+
+      // Inicial: sincronizar switches
+      syncFromButtons();
+    });
+  </script>
+
+</body>
+</html>

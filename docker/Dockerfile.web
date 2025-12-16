@@ -1,0 +1,7 @@
+
+FROM nginx:latest
+
+# Copia el código del frontend desde el contexto (que definimos en docker-compose)
+COPY ./frontend /usr/share/nginx/html
+
+EXPOSE 80

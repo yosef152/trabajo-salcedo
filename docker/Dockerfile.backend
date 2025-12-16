@@ -1,0 +1,16 @@
+
+FROM node:18
+
+WORKDIR /app/backend
+
+# Copia solo package.json para aprovechar la cache
+COPY ./backend/package.json ./
+
+RUN npm install
+
+# Copia el código del backend
+COPY ./backend ./
+
+EXPOSE 3000
+
+CMD ["npm", "start"]

@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SALCEDO — Reportes</title>
+
+  <!-- Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <!-- Global -->
+  <link rel="stylesheet" href="/assets/styles.css" />
+
+  <style>
+    body{ overflow:auto; }
+
+    /* =========================
+       Extra tokens (sin romper el theme)
+    ========================== */
+    :root{
+      --pdf: rgba(239,68,68,.95);
+      --csv: rgba(34,197,94,.95);
+      --glow: 0 0 0 3px rgba(59,130,246,.20);
+    }
+
+    /* =========================
+       Animaciones suaves
+    ========================== */
+    @keyframes riseIn{
+      from{ opacity:0; transform: translateY(10px); }
+      to{ opacity:1; transform: translateY(0); }
+    }
+    @keyframes shimmer{
+      0%{ background-position: -200% 0; }
+      100%{ background-position: 200% 0; }
+    }
+
+    /* =========================
+       Header
+    ========================== */
+    .rep-header{
+      position:fixed;
+      top:10px; left:10px; right:10px;
+      z-index:1200;
+      display:flex;
+      gap:12px;
+      align-items:center;
+      justify-content:space-between;
+      padding:12px;
+      border-radius:16px;
+      background:rgba(15,26,43,.72);
+      border:1px solid var(--border);
+      backdrop-filter:blur(10px);
+      box-shadow:var(--shadow);
+      animation: riseIn .28s ease both;
+    }
+
+    .rep-title{
+      display:flex;
+      flex-direction:column;
+      gap:2px;
+      min-width: 260px;
+    }
+    .rep-title h1{
+      margin:0;
+      font-size:16px;
+      font-weight:900;
+      letter-spacing:.2px;
+      display:flex;
+      align-items:center;
+      gap:10px;
+    }
+    .badge{
+      font-size:11px;
+      padding:4px 10px;
+      border-radius:999px;
+      border:1px solid var(--border);
+      background: rgba(255,255,255,.03);
+      color: var(--muted);
+      font-weight:700;
+    }
+    .rep-title p{
+      margin:0;
+      font-size:12px;
+      color:var(--muted);
+      line-height:1.3;
+    }
+
+    .rep-actions{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      align-items:center;
+      justify-content:flex-end;
+    }
+
+    /* =========================
+       Layout
+    ========================== */
+    .rep-root{
+      max-width:1320px;
+      margin:0 auto;
+      padding:18px;
+      padding-top:92px;
+    }
+
+    .grid{
+      display:grid;
+      grid-template-columns: 1.35fr .65fr;
+      gap:12px;
+      align-items:start;
+      animation: riseIn .35s ease .05s both;
+    }
+
+    .panel{
+      border:1px solid var(--border);
+      border-radius:18px;
+      background:rgba(255,255,255,.03);
+      box-shadow:var(--shadow);
+      overflow:hidden;
+    }
+
+    .panel-head{
+      padding:12px 14px;
+      border-bottom:1px solid var(--border);
+      background:rgba(255,255,255,.03);
+      display:flex;
+      justify-content:space-between;
+      gap:10px;
+      align-items:center;
+    }
+    .panel-head h2{
+      margin:0;
+      font-size:13px;
+      font-weight:900;
+      display:flex;
+      align-items:center;
+      gap:8px;
+      letter-spacing:.2px;
+    }
+    .hint{
+      font-size:12px;
+      color:var(--muted);
+      max-width: 60ch;
+      text-align:right;
+    }
+
+    .panel-body{ padding:14px; }
+
+    .steps{
+      display:grid;
+      gap:12px;
+    }
+
+    .step{
+      border:1px solid rgba(231,238,252,.10);
+      background: rgba(255,255,255,.02);
+      border-radius:16px;
+      padding:12px;
+      transition: transform .12s ease, background .15s ease, border-color .15s ease;
+    }
+    .step:hover{
+      transform: translateY(-1px);
+      background: rgba(255,255,255,.03);
+      border-color: rgba(231,238,252,.18);
+    }
+    .step-title{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      margin-bottom:10px;
+    }
+    .step-title b{
+      font-size:12px;
+      letter-spacing:.2px;
+    }
+    .chip-mini{
+      font-size:11px;
+      padding:4px 8px;
+      border-radius:999px;
+      border:1px solid var(--border);
+      background: rgba(255,255,255,.03);
+      color: var(--muted);
+      font-weight:700;
+      white-space:nowrap;
+    }
+
+    .controls{
+      display:grid;
+      grid-template-columns: repeat(2, minmax(0,1fr));
+      gap:10px;
+    }
+
+    .field label{
+      display:block;
+      font-size:12px;
+      color:var(--muted);
+      margin:0 0 6px;
+    }
+    .field select, .field input{
+      width:100%;
+      padding:10px 12px;
+      border-radius:12px;
+      border:1px solid var(--border);
+      background:rgba(255,255,255,.04);
+      color:var(--text);
+      outline:none;
+      transition: box-shadow .15s ease, border-color .15s ease;
+    }
+    .field select:focus, .field input:focus{
+      box-shadow:var(--ring);
+      border-color:rgba(59,130,246,.55);
+    }
+
+    /* =========================
+       Formato (cards PDF/CSV)
+    ========================== */
+    .format-row{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+    }
+    .format-card{
+      flex:1;
+      min-width: 170px;
+      border:1px solid rgba(231,238,252,.12);
+      background: rgba(255,255,255,.02);
+      border-radius:16px;
+      padding:12px;
+      cursor:pointer;
+      transition: transform .12s ease, border-color .15s ease, background .15s ease, box-shadow .15s ease;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      user-select:none;
+    }
+    .format-card:hover{
+      transform: translateY(-1px);
+      border-color: rgba(231,238,252,.20);
+      background: rgba(255,255,255,.03);
+    }
+    .format-left{
+      display:flex;
+      align-items:center;
+      gap:10px;
+    }
+    .format-ico{
+      width:38px;
+      height:38px;
+      border-radius:14px;
+      display:grid;
+      place-items:center;
+      border:1px solid rgba(231,238,252,.12);
+      background: rgba(255,255,255,.03);
+    }
+    .format-ico svg{ width:18px; height:18px; opacity:.92; }
+    .format-text b{ font-size:12px; letter-spacing:.2px; display:block; }
+    .format-text span{ font-size:11px; color:var(--muted); }
+
+    .format-card.active{
+      border-color: rgba(59,130,246,.55);
+      box-shadow: var(--glow);
+      background: rgba(59,130,246,.10);
+    }
+    .format-card[data-format="pdf"].active{
+      border-color: rgba(239,68,68,.55);
+      box-shadow: 0 0 0 3px rgba(239,68,68,.18);
+      background: rgba(239,68,68,.10);
+    }
+    .format-card[data-format="csv"].active{
+      border-color: rgba(34,197,94,.55);
+      box-shadow: 0 0 0 3px rgba(34,197,94,.16);
+      background: rgba(34,197,94,.10);
+    }
+
+    /* El select real existe para que reportes.js lo lea */
+    #selectFormato{ display:none; }
+
+    /* =========================
+       Columns box + toolbar
+    ========================== */
+    .cols-toolbar{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      flex-wrap:wrap;
+      margin-bottom:10px;
+    }
+    .cols-toolbar .left{
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+      align-items:center;
+    }
+    .cols-toolbar .right{
+      display:flex;
+      gap:8px;
+      align-items:center;
+      flex-wrap:wrap;
+      margin-left:auto;
+    }
+    .btn-ghost{
+      padding:8px 10px;
+      border-radius:12px;
+      border:1px solid var(--border);
+      background: rgba(255,255,255,.02);
+      color: var(--text);
+      cursor:pointer;
+      font-weight:700;
+      font-size:12px;
+      transition: background .15s ease, transform .05s ease, border-color .15s ease;
+    }
+    .btn-ghost:hover{ background: rgba(255,255,255,.05); border-color: rgba(231,238,252,.20); }
+    .btn-ghost:active{ transform: translateY(1px); }
+
+    .columns{
+      display:grid;
+      grid-template-columns: repeat(2, minmax(0,1fr));
+      gap:10px;
+    }
+
+    /* Tu reportes.js crea .col-item */
+    .col-item{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      padding:10px 12px;
+      border-radius:16px;
+      border:1px solid rgba(231,238,252,.12);
+      background:rgba(255,255,255,.02);
+      cursor:pointer;
+      user-select:none;
+      transition: transform .08s ease, background .15s ease, border-color .15s ease;
+    }
+    .col-item:hover{
+      background: rgba(255,255,255,.035);
+      border-color: rgba(231,238,252,.20);
+      transform: translateY(-1px);
+    }
+    .col-item input{
+      transform: scale(1.05);
+      accent-color: var(--primary);
+    }
+    .col-item span{
+      font-size:12px;
+    }
+
+    .cols-note{
+      margin-top:10px;
+      font-size:12px;
+      color: var(--muted);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      flex-wrap:wrap;
+      padding:10px 12px;
+      border-radius:14px;
+      border:1px solid rgba(231,238,252,.10);
+      background: rgba(255,255,255,.02);
+    }
+
+    /* =========================
+       Actions
+    ========================== */
+    .actions-row{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:10px;
+      flex-wrap:wrap;
+      margin-top:12px;
+    }
+    .primary-big{
+      display:inline-flex;
+      align-items:center;
+      gap:10px;
+      padding:12px 14px;
+      border-radius:14px;
+      font-weight:900;
+      letter-spacing:.2px;
+    }
+
+    /* =========================
+       Right summary panel
+    ========================== */
+    .summary{
+      position: sticky;
+      top: 92px;
+    }
+
+    .summary-card{
+      border:1px solid rgba(231,238,252,.12);
+      background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.02));
+      border-radius:18px;
+      padding:14px;
+    }
+    .summary-top{
+      display:flex;
+      justify-content:space-between;
+      align-items:flex-start;
+      gap:10px;
+      margin-bottom:12px;
+    }
+    .summary-top b{
+      font-size:13px;
+      font-weight:900;
+      letter-spacing:.2px;
+    }
+    .kpi-mini{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:10px;
+      margin-top:10px;
+    }
+    .kpi-box{
+      border:1px solid rgba(231,238,252,.10);
+      background: rgba(255,255,255,.02);
+      border-radius:16px;
+      padding:10px;
+    }
+    .kpi-box .t{ font-size:11px; color: var(--muted); }
+    .kpi-box .v{ margin-top:4px; font-size:14px; font-weight:900; }
+    .hr{
+      height:1px;
+      background: rgba(231,238,252,.10);
+      margin:12px 0;
+    }
+
+    .tip{
+      font-size:12px;
+      color: var(--muted);
+      line-height:1.6;
+      margin:0;
+    }
+
+    /* =========================
+       Responsive
+    ========================== */
+    @media (max-width: 1100px){
+      .grid{ grid-template-columns: 1fr; }
+      .summary{ position: static; top:auto; }
+      .rep-root{ padding-top:118px; }
+    }
+    @media (max-width: 640px){
+      .controls{ grid-template-columns: 1fr; }
+      .columns{ grid-template-columns: 1fr; }
+      .rep-root{ padding:14px; padding-top:150px; }
+      .rep-title{ min-width:0; }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="loader"><div class="spinner"></div></div>
+
+  <header class="rep-header">
+    <div class="rep-title">
+      <h1>
+        Reportes — SALCEDO
+        <span class="badge">CSV / PDF</span>
+      </h1>
+      <p>Selecciona un reporte, filtra, elige campos y exporta.</p>
+    </div>
+
+    <div class="rep-actions">
+      <a href="/dashboard.html" class="btn btn-outline">← Dashboard</a>
+      <a href="/index.html" class="btn btn-primary">← Volver al mapa</a>
+    </div>
+  </header>
+
+  <main class="rep-root">
+    <div class="grid">
+      <!-- =========================
+           Left: configurador
+      ========================== -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>
+            <!-- icon -->
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="opacity:.9">
+              <path d="M4 4h16v4H4V4Zm0 6h10v4H4v-4Zm0 6h16v4H4v-4Z" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            Generador de reportes
+          </h2>
+          <span class="hint" id="reportHint"></span>
+        </div>
+
+        <div class="panel-body">
+          <div class="steps">
+
+            <!-- STEP 1 -->
+            <div class="step">
+              <div class="step-title">
+                <b>1) Elegir reporte</b>
+                <span class="chip-mini">Obligatorio</span>
+              </div>
+
+              <div class="controls">
+                <div class="field" style="grid-column: 1 / -1;">
+                  <label for="selectReporte">Reporte</label>
+                  <select id="selectReporte"></select>
+                </div>
+              </div>
+            </div>
+
+            <!-- STEP 2 -->
+            <div class="step">
+              <div class="step-title">
+                <b>2) Filtros</b>
+                <span class="chip-mini">Opcional</span>
+              </div>
+
+              <div class="controls">
+                <div class="field">
+                  <label for="selectAnio">Año</label>
+                  <select id="selectAnio">
+                    <option value="">Todos</option>
+                  </select>
+                </div>
+
+                <div class="field">
+                  <label for="selectLimit">Límite</label>
+                  <select id="selectLimit">
+                    <option value="50" selected>50</option>
+                    <option value="100">100</option>
+                    <option value="200">200</option>
+                    <option value="500">500</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- STEP 3 -->
+            <div class="step">
+              <div class="step-title">
+                <b>3) Formato</b>
+                <span class="chip-mini">PDF / CSV</span>
+              </div>
+
+              <!-- select real (lo usa reportes.js) -->
+              <select id="selectFormato">
+                <option value="pdf" selected>PDF</option>
+                <option value="csv">CSV</option>
+              </select>
+
+              <div class="format-row" aria-label="Seleccionar formato">
+                <!-- PDF -->
+                <div class="format-card active" data-format="pdf" role="button" tabindex="0" aria-label="Exportar en PDF">
+                  <div class="format-left">
+                    <div class="format-ico" style="border-color: rgba(239,68,68,.35); background: rgba(239,68,68,.08);">
+                      <svg viewBox="0 0 24 24" fill="none">
+                        <path d="M7 3h7l3 3v15a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="2"/>
+                        <path d="M14 3v4a1 1 0 0 0 1 1h4" stroke="currentColor" stroke-width="2"/>
+                        <path d="M8 14h8M8 18h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                      </svg>
+                    </div>
+                    <div class="format-text">
+                      <b>PDF</b>
+                      <span>Listo para imprimir</span>
+                    </div>
+                  </div>
+                  <span class="chip-mini" style="border-color: rgba(239,68,68,.35); color: rgba(239,68,68,.95);">.pdf</span>
+                </div>
+
+                <!-- CSV -->
+                <div class="format-card" data-format="csv" role="button" tabindex="0" aria-label="Exportar en CSV">
+                  <div class="format-left">
+                    <div class="format-ico" style="border-color: rgba(34,197,94,.35); background: rgba(34,197,94,.08);">
+                      <svg viewBox="0 0 24 24" fill="none">
+                        <path d="M7 3h7l3 3v15a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="2"/>
+                        <path d="M14 3v4a1 1 0 0 0 1 1h4" stroke="currentColor" stroke-width="2"/>
+                        <path d="M8 13h8M8 17h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                      </svg>
+                    </div>
+                    <div class="format-text">
+                      <b>CSV</b>
+                      <span>Ideal para Excel</span>
+                    </div>
+                  </div>
+                  <span class="chip-mini" style="border-color: rgba(34,197,94,.35); color: rgba(34,197,94,.95);">.csv</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- STEP 4 -->
+            <div class="step">
+              <div class="step-title">
+                <b>4) Campos a incluir</b>
+                <span class="chip-mini" id="selCountChip">0 seleccionados</span>
+              </div>
+
+              <div class="cols-toolbar">
+                <div class="left">
+                  <button type="button" class="btn-ghost" id="btnColsRecommended">⭐ Recomendados</button>
+                  <button type="button" class="btn-ghost" id="btnColsAll">Seleccionar todo</button>
+                  <button type="button" class="btn-ghost" id="btnColsNone">Limpiar</button>
+                </div>
+
+                <div class="right" style="min-width: 240px;">
+                  <div class="field" style="width:100%;">
+                    <label for="inputColsSearch" style="display:none;">Buscar campo</label>
+                    <input id="inputColsSearch" placeholder="Buscar campo… (ej: DNI, deuda)" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="columns" id="columnsBox"></div>
+
+              <div class="cols-note">
+                <span>Tip: para un informe municipal típico, usa <b>DNI + contribuyente + dirección + deuda</b>.</span>
+                <span id="formatNote" class="chip-mini">PDF recomendado ≤ 200</span>
+              </div>
+
+              <div class="actions-row">
+                <span class="hint" id="liveSummary" style="text-align:left;">
+                  Configura y presiona “Exportar”.
+                </span>
+
+                <button class="btn btn-primary primary-big" id="btnGenerarReporte">
+                  <span style="display:inline-grid;place-items:center;width:18px;height:18px;">
+                    <svg viewBox="0 0 24 24" fill="none" width="18" height="18">
+                      <path d="M12 3v10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                      <path d="M8 11l4 4 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                  </span>
+                  Exportar
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================
+           Right: resumen + tips
+      ========================== -->
+      <aside class="summary">
+        <div class="panel summary-card">
+          <div class="summary-top">
+            <div>
+              <b>Resumen</b>
+              <div class="hint" style="text-align:left;">Verifica antes de exportar</div>
+            </div>
+            <span class="chip-mini" id="statusChip">Listo</span>
+          </div>
+
+          <div class="kpi-mini">
+            <div class="kpi-box">
+              <div class="t">Formato</div>
+              <div class="v" id="sumFormato">PDF</div>
+            </div>
+            <div class="kpi-box">
+              <div class="t">Campos</div>
+              <div class="v" id="sumCampos">0</div>
+            </div>
+            <div class="kpi-box">
+              <div class="t">Año</div>
+              <div class="v" id="sumAnio">Todos</div>
+            </div>
+            <div class="kpi-box">
+              <div class="t">Límite</div>
+              <div class="v" id="sumLimit">50</div>
+            </div>
+          </div>
+
+          <div class="hr"></div>
+
+          <p class="tip">
+            <b>PDF</b> es ideal para informes y firmas. <br>
+            <b>CSV</b> es ideal para Excel, auditorías.
+          </p>
+
+          <div class="hr"></div>
+
+         
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Tu módulo real -->
+  <script type="module" src="/assets/modules/reportes.js"></script>
+
+  <!-- UI extra (no interfiere con reportes.js) -->
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const selFormato = document.getElementById("selectFormato");
+      const formatCards = document.querySelectorAll(".format-card");
+      const inputColsSearch = document.getElementById("inputColsSearch");
+
+      const sumFormato = document.getElementById("sumFormato");
+      const sumCampos = document.getElementById("sumCampos");
+      const sumAnio = document.getElementById("sumAnio");
+      const sumLimit = document.getElementById("sumLimit");
+      const selCountChip = document.getElementById("selCountChip");
+      const formatNote = document.getElementById("formatNote");
+
+      const btnAll = document.getElementById("btnColsAll");
+      const btnNone = document.getElementById("btnColsNone");
+      const btnRec = document.getElementById("btnColsRecommended");
+
+      const selectAnio = document.getElementById("selectAnio");
+      const selectLimit = document.getElementById("selectLimit");
+
+      function setFormat(fmt){
+        if (!selFormato) return;
+        selFormato.value = fmt;
+
+        formatCards.forEach(c => c.classList.toggle("active", c.dataset.format === fmt));
+        const isPDF = fmt === "pdf";
+
+        sumFormato.textContent = isPDF ? "PDF" : "CSV";
+        sumFormato.style.color = isPDF ? "var(--pdf)" : "var(--csv)";
+
+        formatNote.textContent = isPDF ? "PDF recomendado ≤ 200" : "CSV sin límite práctico";
+        formatNote.style.borderColor = isPDF ? "rgba(239,68,68,.35)" : "rgba(34,197,94,.35)";
+        formatNote.style.color = isPDF ? "rgba(239,68,68,.95)" : "rgba(34,197,94,.95)";
+      }
+
+      // click + enter/space en cards
+      formatCards.forEach(card => {
+        card.addEventListener("click", () => setFormat(card.dataset.format));
+        card.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setFormat(card.dataset.format);
+          }
+        });
+      });
+
+      // init
+      setFormat(selFormato?.value || "pdf");
+
+      // helpers para columnas
+      function getCheckboxes(){
+        const box = document.getElementById("columnsBox");
+        if (!box) return [];
+        return Array.from(box.querySelectorAll('input[type="checkbox"]'));
+      }
+      function updateSelectedCount(){
+        const checks = getCheckboxes();
+        const n = checks.filter(c => c.checked).length;
+        sumCampos.textContent = String(n);
+        selCountChip.textContent = `${n} seleccionados`;
+      }
+
+      // filtros: año/limit -> resumen
+      function updateFiltersSummary(){
+        sumAnio.textContent = (selectAnio?.value ? selectAnio.value : "Todos");
+        sumLimit.textContent = (selectLimit?.value ? selectLimit.value : "—");
+      }
+
+      // seleccionar todo/none
+      btnAll?.addEventListener("click", () => {
+        getCheckboxes().forEach(c => c.checked = true);
+        updateSelectedCount();
+      });
+      btnNone?.addEventListener("click", () => {
+        getCheckboxes().forEach(c => c.checked = false);
+        updateSelectedCount();
+      });
+      btnRec?.addEventListener("click", () => {
+       
+        const checks = getCheckboxes();
+        if (!checks.length) return;
+
+      
+        checks.forEach(c => c.checked = false);
+
+        // marca los que están al inicio (suele ser lo “recomendado”)
+        checks.slice(0, Math.min(6, checks.length)).forEach(c => c.checked = true);
+
+        updateSelectedCount();
+      });
+
+      // buscar campo
+      inputColsSearch?.addEventListener("input", () => {
+        const q = (inputColsSearch.value || "").toLowerCase().trim();
+        const box = document.getElementById("columnsBox");
+        if (!box) return;
+        box.querySelectorAll(".col-item").forEach(item => {
+          const txt = (item.textContent || "").toLowerCase();
+          item.style.display = (!q || txt.includes(q)) ? "" : "none";
+        });
+      });
+
+      // si reportes.js re-renderiza columnas, detectamos cambios y refrescamos contador
+      const box = document.getElementById("columnsBox");
+      if (box) {
+        const obs = new MutationObserver(() => {
+          // enganchar listener a cambios de check
+          getCheckboxes().forEach(c => c.addEventListener("change", updateSelectedCount, { once:false }));
+          updateSelectedCount();
+        });
+        obs.observe(box, { childList:true, subtree:true });
+      }
+
+      selectAnio?.addEventListener("change", updateFiltersSummary);
+      selectLimit?.addEventListener("change", updateFiltersSummary);
+
+      updateFiltersSummary();
+      updateSelectedCount();
+    });
+  </script>
+</body>
+</html>

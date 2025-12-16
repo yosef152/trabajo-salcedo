@@ -1,0 +1,70 @@
+SALCEDO/
+│
+├── frontend/
+│   ├── index.html
+│   ├── dashboard.html
+│   ├── reportes.html
+│   ├── assets/
+│   │   ├── main.js
+│   │   ├── styles.css
+│   │   ├── modules/
+│   │   │   ├── api.js
+│   │   │   ├── ui.js
+│   │   │   ├── mapa.js
+│   │   │   ├── contribuyentes.js
+│   │   │   ├── predios.js
+│   │   │   ├── periodos.js
+│   │   │   ├── cuotas.js
+│   │   │   ├── dashboard.js
+│   │   │   ├── geo.js
+│   │   │   └── reportes.js         
+│   │   └── ...
+│   └── README.md
+│
+├── backend/
+│   ├── server.js
+│   ├── router.js                 
+│   │──assets/
+│   │   ├── logo.png
+│   ├── controllers/
+│   │   ├── contribuyentes.js
+│   │   ├── predios.js
+│   │   ├── periodoPago.js
+│   │   ├── cuotas.js
+│   │   ├── dashboard.js
+│   │   ├── geo.controller.js
+│   │   └── reportes.controller.js 
+│   │
+│   ├── services/
+│   │   ├── contribuyentes.service.js
+│   │   ├── predios.service.js
+│   │   ├── periodos.service.js
+│   │   ├── cuotas.service.js
+│   │   ├── dashboard.service.js
+│   │   ├── geo.service.js
+│   │   └── reportes.service.js     
+│   │
+│   ├── utils/
+│   │   ├── geoMath.js
+│   │   ├── kdtree.js
+│   │   ├── csv.js                 
+│   │   └── pdf.js                 
+│   │
+│   ├── db/
+│      └── connection.js
+│  
+│
+├── sql/
+│   ├── 01_schema_postgis.sql
+│   ├── 02_inserts_demo.sql
+│
+├── docker/
+│   ├── Dockerfile.backend
+│   ├── Dockerfile.web
+│   ├── docker-compose.yml
+│   ├── .env
+│   └── env/
+│       ├── backend.env
+│       └── db.env
+│
+└── README.md

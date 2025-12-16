@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SALCEDO — Dashboard Financiero</title>
+
+  <!-- Inter -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Estilos globales -->
+  <link rel="stylesheet" href="/assets/styles.css" />
+
+  <style>
+    body{ overflow-y:auto; overflow-x:hidden; }
+
+    #dashboardRoot{
+      position:relative;
+      z-index:2;
+      padding:18px;
+      padding-top:92px;
+      max-width:1280px;
+      margin:0 auto;
+    }
+
+    .dash-header{
+      position:fixed;
+      top:10px;
+      left:10px;
+      right:10px;
+      z-index:1200;
+      display:flex;
+      gap:12px;
+      align-items:center;
+      justify-content:space-between;
+      padding:12px;
+      border-radius:16px;
+      background:rgba(15,26,43,.72);
+      border:1px solid var(--border);
+      backdrop-filter:blur(10px);
+      box-shadow:var(--shadow);
+    }
+
+    .dash-title{
+      display:flex;
+      flex-direction:column;
+      gap:2px;
+      min-width:220px;
+    }
+    .dash-title h1{
+      margin:0;
+      font-size:16px;
+      font-weight:800;
+      letter-spacing:.2px;
+    }
+    .dash-title p{
+      margin:0;
+      font-size:12px;
+      color:var(--muted);
+    }
+
+    .dash-actions{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+    }
+
+    .dash-filter{
+      display:flex;
+      gap:8px;
+      align-items:center;
+      padding:8px 10px;
+      border-radius:14px;
+      border:1px solid var(--border);
+      background:rgba(255,255,255,.03);
+    }
+    .dash-filter label{
+      font-size:12px;
+      color:var(--muted);
+      white-space:nowrap;
+    }
+    .dash-filter select{
+      padding:9px 10px;
+      border-radius:12px;
+      border:1px solid var(--border);
+      background:rgba(255,255,255,.04);
+      color:var(--text);
+      outline:none;
+      min-width:110px;
+    }
+    .dash-filter select:focus{
+      box-shadow:var(--ring);
+      border-color:rgba(59,130,246,.55);
+    }
+
+    .kpi-grid{
+      display:grid;
+      grid-template-columns:repeat(4,1fr);
+      gap:12px;
+    }
+    .kpi-card{
+      border:1px solid var(--border);
+      border-radius:16px;
+      background:rgba(255,255,255,.03);
+      padding:14px;
+      box-shadow:var(--shadow);
+    }
+    .kpi-title{ font-size:12px; color:var(--muted); }
+    .kpi-value{
+      margin-top:6px;
+      font-size:22px;
+      font-weight:800;
+      letter-spacing:.2px;
+      line-height:1.2;
+    }
+    .kpi-sub{ margin-top:6px; font-size:12px; color:var(--muted); }
+
+    .grid-2{
+      display:grid;
+      grid-template-columns:1.45fr 1fr;
+      gap:12px;
+      margin-top:12px;
+    }
+
+    .chart-card{
+      border:1px solid var(--border);
+      border-radius:18px;
+      background:rgba(255,255,255,.03);
+      box-shadow:var(--shadow);
+      overflow:hidden;
+    }
+    .chart-head{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      padding:12px 14px;
+      background:rgba(255,255,255,.03);
+      border-bottom:1px solid var(--border);
+    }
+    .chart-head h3{
+      margin:0;
+      font-size:13px;
+      font-weight:800;
+      letter-spacing:.2px;
+    }
+    .chart-body{ padding:12px 14px 14px; }
+
+    .section{
+      margin-top:14px;
+      border:1px solid var(--border);
+      border-radius:18px;
+      background:rgba(255,255,255,.03);
+      box-shadow:var(--shadow);
+      overflow:hidden;
+    }
+    .section-head{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      padding:12px 14px;
+      background:rgba(255,255,255,.03);
+      border-bottom:1px solid var(--border);
+      cursor:pointer;
+      user-select:none;
+    }
+    .section-head h2{
+      margin:0;
+      font-size:13px;
+      font-weight:800;
+    }
+    .section-head .hint{
+      font-size:12px;
+      color:var(--muted);
+      display:flex;
+      align-items:center;
+      gap:10px;
+    }
+    .collapse-toggle{
+      width:34px;
+      height:34px;
+      border-radius:12px;
+      border:1px solid var(--border);
+      background:rgba(255,255,255,.04);
+      color:var(--text);
+      display:grid;
+      place-items:center;
+      cursor:pointer;
+      transition:transform .15s ease;
+    }
+
+    .section-body{ padding:12px 14px 14px; }
+    .section.collapsed .section-body{ display:none; }
+    .section.collapsed .collapse-toggle{ transform:rotate(-90deg); }
+
+    /* Estados (chips) */
+    .estado-row{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      margin-top:10px;
+    }
+    .estado-chip{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      padding:10px 12px;
+      border-radius:14px;
+      border:1px solid var(--border);
+      background:rgba(255,255,255,.03);
+      min-width:170px;
+      flex:1;
+    }
+    .estado-chip span{
+      font-size:12px;
+      color:var(--muted);
+      font-weight:700;
+      letter-spacing:.2px;
+    }
+    .estado-chip b{
+      font-size:16px;
+      font-weight:900;
+      letter-spacing:.2px;
+    }
+
+    @media (max-width:1100px){
+      .kpi-grid{ grid-template-columns:repeat(2,1fr); }
+      .grid-2{ grid-template-columns:1fr; }
+      #dashboardRoot{ padding-top:132px; }
+    }
+    @media (max-width:640px){
+      .dash-title{ min-width:0; }
+      .dash-actions{ width:100%; justify-content:space-between; }
+      .dash-filter{ width:100%; justify-content:space-between; }
+      .kpi-grid{ grid-template-columns:1fr; }
+      #dashboardRoot{ padding:14px; padding-top:186px; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="loader"><div class="spinner"></div></div>
+
+  <header class="dash-header">
+    <div class="dash-title">
+      <h1>Dashboard Financiero — SALCEDO</h1>
+      <p>KPIs, recaudación y deuda (vista rápida)</p>
+    </div>
+
+    <div class="dash-actions">
+      <div class="dash-filter">
+        <label for="selectDashboardYear">Año</label>
+        <select id="selectDashboardYear">
+          <option>2023</option>
+          <option>2024</option>
+          <option selected>2025</option>
+        </select>
+      </div>
+
+      <!-- ✅ NUEVO: Top N (lo usa dashboard.js) -->
+      <div class="dash-filter">
+        <label for="selectTopN">Top</label>
+        <select id="selectTopN">
+          <option value="5">5</option>
+          <option value="10" selected>10</option>
+          <option value="15">15</option>
+          <option value="20">20</option>
+          <option value="50">50</option>
+        </select>
+      </div>
+
+      <a href="/index.html" class="btn btn-primary" id="btnVolver">← Volver al mapa</a>
+    </div>
+  </header>
+
+  <main id="dashboardRoot">
+
+    <section class="kpi-grid" aria-label="KPIs principales">
+      <div class="kpi-card">
+        <div class="kpi-title">Total Contribuyentes</div>
+        <div class="kpi-value" id="cardTotalContribuyentes">0</div>
+        <div class="kpi-sub">Registrados en el sistema</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-title">Total Predios</div>
+        <div class="kpi-value" id="cardTotalPredios">0</div>
+        <div class="kpi-sub">Asociados a contribuyentes</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-title">Deuda Total</div>
+        <div class="kpi-value" id="cardDeuda">S/ 0.00</div>
+        <div class="kpi-sub">Pendiente por cobrar</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-title">Recaudado Total</div>
+        <div class="kpi-value" id="cardRecaudado">S/ 0.00</div>
+        <div class="kpi-sub">Pagos registrados</div>
+      </div>
+    </section>
+
+    <!-- ✅ NUEVO: Estados (PAGADO/PENDIENTE/MOROSO) -->
+    <section class="grid-2" aria-label="Estado de cuotas y gráficos principales">
+      <div class="chart-card">
+        <div class="chart-head">
+          <h3>Estado de cuotas</h3>
+          <span class="hint">Distribución (según año)</span>
+        </div>
+        <div class="chart-body" style="display:grid;grid-template-columns:1fr;gap:10px;">
+          <div style="height:220px;">
+            <canvas id="chartEstados"></canvas>
+          </div>
+
+          <div class="estado-row" aria-label="Resumen por estado">
+            <div class="estado-chip">
+              <span>PAGADO</span>
+              <b id="estadoPagado">0</b>
+            </div>
+            <div class="estado-chip">
+              <span>PENDIENTE</span>
+              <b id="estadoPendiente">0</b>
+            </div>
+            <div class="estado-chip">
+              <span>MOROSO</span>
+              <b id="estadoMoroso">0</b>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-head">
+          <h3>Deuda por año</h3>
+          <span class="hint">Comparativo histórico</span>
+        </div>
+        <div class="chart-body" style="height:320px;">
+          <canvas id="chartDeuda"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section class="chart-card" aria-label="Recaudación mensual" style="margin-top:12px;">
+      <div class="chart-head">
+        <h3>Recaudación mensual</h3>
+        <span class="hint">Año: <b id="recaYearLabel">—</b> · Total: <b id="recaudacionYearTotal">S/ 0.00</b></span>
+      </div>
+      <div class="chart-body" style="height:340px;">
+        <canvas id="chartRecaudacion"></canvas>
+      </div>
+    </section>
+
+    <!-- TOP PREDIOS (colapsable) -->
+    <section class="section" data-collapse-key="topPredios">
+      <div class="section-head">
+        <h2>Predios con mayor deuda</h2>
+        <div class="hint">
+          <span id="hintTopPredios">Top N</span>
+          <button class="collapse-toggle" type="button" aria-label="Contraer/expandir">▾</button>
+        </div>
+      </div>
+      <div class="section-body">
+        <table id="tablaTopPredios" class="table">
+          <thead>
+            <tr>
+              <th>Cod. Predio</th>
+              <th>Contribuyente</th>
+              <th>Deuda (S/.)</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TOP CONTRIBUYENTES (colapsable) -->
+    <section class="section" data-collapse-key="topContribuyentes">
+      <div class="section-head">
+        <h2>Contribuyentes que más pagan</h2>
+        <div class="hint">
+          <span id="hintTopContribuyentes">Top N</span>
+          <button class="collapse-toggle" type="button" aria-label="Contraer/expandir">▾</button>
+        </div>
+      </div>
+      <div class="section-body">
+        <table id="tablaTopContribuyentes" class="table">
+          <thead>
+            <tr>
+              <th>DNI</th>
+              <th>Nombre</th>
+              <th>Total Pagado</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TOP MOROSOS (si tu JS/Backend lo usa, ya queda listo) -->
+    <section class="section" data-collapse-key="topMorosos">
+      <div class="section-head">
+        <h2>Contribuyentes más morosos</h2>
+        <div class="hint">
+          <span id="hintTopMorosos">Top N</span>
+          <button class="collapse-toggle" type="button" aria-label="Contraer/expandir">▾</button>
+        </div>
+      </div>
+      <div class="section-body">
+        <table id="tablaTopMorosos" class="table">
+          <thead>
+            <tr>
+              <th>DNI</th>
+              <th>Nombre</th>
+              <th>Deuda (S/.)</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="grid-2" aria-label="Cuotas">
+      <div class="section" data-collapse-key="cuotasVencidas">
+        <div class="section-head">
+          <h2>Cuotas vencidas</h2>
+          <div class="hint">
+            <span id="hintVencidas">Ordenadas por monto</span>
+            <button class="collapse-toggle" type="button" aria-label="Contraer/expandir">▾</button>
+          </div>
+        </div>
+        <div class="section-body">
+          <table id="tablaCuotasVencidas" class="table">
+            <thead>
+              <tr>
+                <th>Año</th>
+                <th>Semestre</th>
+                <th>Predio</th>
+                <th>Monto</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="section" data-collapse-key="cuotasPorVencer">
+        <div class="section-head">
+          <h2>Cuotas por vencer</h2>
+          <div class="hint">
+            <span id="hintPorVencer">Ordenadas por monto</span>
+            <button class="collapse-toggle" type="button" aria-label="Contraer/expandir">▾</button>
+          </div>
+        </div>
+        <div class="section-body">
+          <table id="tablaCuotasPorVencer" class="table">
+            <thead>
+              <tr>
+                <th>Año</th>
+                <th>Semestre</th>
+                <th>Predio</th>
+                <th>Monto</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ✅ Importa tu módulo (este llama initDashboard internamente o lo exporta según tu setup) -->
+  <script type="module" src="/assets/modules/dashboard.js"></script>
+
+  <!-- ✅ Mini-script UI: actualizar labels Top N / Año (no toca tu lógica) -->
+  <script>
+    window.addEventListener("DOMContentLoaded", () => {
+      const selYear = document.getElementById("selectDashboardYear");
+      const selTopN = document.getElementById("selectTopN");
+
+      const syncHints = () => {
+        const top = selTopN?.value || "10";
+        const year = selYear?.value || "—";
+
+        const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+
+        setText("hintTopPredios", `Top ${top}`);
+        setText("hintTopContribuyentes", `Top ${top}`);
+        setText("hintTopMorosos", `Top ${top}`);
+        setText("recaYearLabel", year);
+      };
+
+      selYear?.addEventListener("change", syncHints);
+      selTopN?.addEventListener("change", syncHints);
+
+      syncHints();
+    });
+  </script>
+
+</body>
+</html>
